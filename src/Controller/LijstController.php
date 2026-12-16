@@ -42,10 +42,10 @@ final class LijstController extends BaseController
 
     #[Route('/{id}', name: 'app_lijst_toon', requirements: ['id' => '\d+'], methods: ['GET'])]
     #[IsGranted('ROLE_LIJSTEN')]
-    public function toon(int $id, AanwezigheidslijstRepository $lijsten): Response
+    public function toon(int $id, AanwezigheidslijstRepository $lijsten, LijstService $service): Response
     {
         $lijst = $this->lijst($lijsten, $id);
-        return $this->render('lijst/toon.html.twig', ['lijst' => $lijst, 'tikkingen' => LijstService::gesorteerdeTikkingen($lijst)]);
+        return $this->render('lijst/toon.html.twig', ['lijst' => $lijst, 'tikkingen' => LijstService::gesorteerdeTikkingen($lijst), 'mag_annuleren' => $service->magAnnuleren($lijst)]);
     }
 
     #[Route('/{id}/bewerken', name: 'app_lijst_bewerken', requirements: ['id' => '\d+'], methods: ['GET', 'POST'])]
@@ -155,6 +155,25 @@ final class LijstController extends BaseController
             $this->addFlash('success', 'Lijst '.$lijst->getLabel().' is gearchiveerd.');
         }
         return $this->redirect($this->vorigePagina($request, $this->generateUrl('app_lijst_index')));
+    }
+
+    /** Een verkeerd aangemaakte lijst annuleren zolang niemand getikt heeft. */
+    #[Route('/{id}/annuleren', name: 'app_lijst_annuleren', requirements: ['id' => '\d+'], methods: ['POST'])]
+    #[IsGranted('ROLE_LIJSTEN')]
+    public function annuleren(int $id, Request $request, AanwezigheidslijstRepository $lijsten, LijstService $service): Response
+    {
+        $lijst = $this->lijst($lijsten, $id);
+        if (!$this->csrfOk($request, 'annuleren'.$id)) {
+            throw $this->createAccessDeniedException();
+        }
+        try {
+            $service->annuleer($lijst, $this->persoon());
+        } catch (\App\Service\TikFout $e) {
+            $this->addFlash('danger', $e->getMessage());
+            return $this->redirectToRoute('app_lijst_toon', ['id' => $id]);
+        }
+        $this->addFlash('success', 'Lijst '.$lijst->getLabel().' is geannuleerd.');
+        return $this->redirectToRoute('app_lijst_index');
     }
 
     /** Afdrukversie met controlevragen; ook beschikbaar voor de tik-pc. */

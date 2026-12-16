@@ -47,7 +47,7 @@ final class TikController extends BaseController
     }
 
     #[Route('/lijst/{id}', name: 'app_tik_lijst', requirements: ['id' => '\d+'], methods: ['GET'])]
-    public function lijst(int $id, AanwezigheidslijstRepository $lijsten, Request $request, \App\Repository\VoertuigRepository $voertuigen, \App\Service\ChauffeurConfiguratie $chauffeurConfiguratie, \App\Service\SpecialeLijstRechten $rechten): Response
+    public function lijst(int $id, AanwezigheidslijstRepository $lijsten, Request $request, \App\Repository\VoertuigRepository $voertuigen, \App\Service\ChauffeurConfiguratie $chauffeurConfiguratie, \App\Service\SpecialeLijstRechten $rechten, LijstService $lijstService): Response
     {
         $lijst = $this->lijstOf404($lijsten, $id);
         return $this->render('tik/lijst.html.twig', [
@@ -56,6 +56,7 @@ final class TikController extends BaseController
             'chauffeur_verplicht' => $chauffeurConfiguratie->isVerplicht($lijst),
             'chauffeur_voertuigen' => $voertuigen->findBy(['afdeling' => $this->afdeling(), 'actief' => true], ['roepnaam' => 'ASC', 'naam' => 'ASC']),
             'lijst' => $lijst,
+            'mag_annuleren' => $lijstService->magAnnuleren($lijst),
             'andere_open' => $lijsten->open($this->afdeling(), $this->isGranted('ROLE_ADMIN') ? null : $this->persoon()->getPost()),
             'verwijder' => $request->query->getInt('verwijder') ?: null,
         ]);
@@ -188,6 +189,25 @@ final class TikController extends BaseController
         $this->addFlash('success', sprintf('Lijst %s is afgesloten%s.', $lijst->getLabel(), $aantal ? ' en gemaild naar '.$aantal.' ontvanger(s)' : ''));
         // Afdrukken en daarna terug naar het tikscherm.
         return $this->redirectToRoute('app_lijst_afdrukken', ['id' => $id, 'terug' => 'tik']);
+    }
+
+    /** Een verkeerd aangemaakte lijst annuleren zolang niemand getikt heeft. */
+    #[Route('/lijst/{id}/annuleren', name: 'app_tik_annuleren', requirements: ['id' => '\d+'], methods: ['POST'])]
+    public function annuleren(int $id, Request $request, AanwezigheidslijstRepository $lijsten, LijstService $service): Response
+    {
+        $lijst = $this->lijstOf404($lijsten, $id);
+        if (!$this->csrfOk($request, 'annuleren'.$lijst->getId())) {
+            $this->addFlash('danger', 'Het formulier is verlopen, probeer opnieuw.');
+            return $this->redirectToRoute('app_tik_lijst', ['id' => $id]);
+        }
+        try {
+            $service->annuleer($lijst, $this->persoon());
+        } catch (TikFout $e) {
+            $this->addFlash('danger', $e->getMessage());
+            return $this->redirectToRoute('app_tik_lijst', ['id' => $id]);
+        }
+        $this->addFlash('success', 'Lijst '.$lijst->getLabel().' is geannuleerd.');
+        return $this->redirectToRoute('app_tik_index');
     }
 
     private function lijstOf404(AanwezigheidslijstRepository $lijsten, int $id): Aanwezigheidslijst
