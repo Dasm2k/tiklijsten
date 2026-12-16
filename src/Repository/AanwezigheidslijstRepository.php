@@ -80,7 +80,8 @@ class AanwezigheidslijstRepository extends ServiceEntityRepository
 
     public function volgendVolgnummer(Afdeling $afdeling, int $peloton): int
     {
-        return 1 + (int) $this->getEntityManager()->getConnection()->fetchOne('SELECT MAX(volgnummer) FROM aanwezigheidslijst WHERE afdeling_id = ? AND peloton = ?',[$afdeling->getId(),$peloton]);
+        // Geannuleerde lijsten tellen niet mee: was de laatste lijst van het peloton geannuleerd, dan krijgt de volgende lijst dat nummer opnieuw.
+        return 1 + (int) $this->getEntityManager()->getConnection()->fetchOne('SELECT MAX(volgnummer) FROM aanwezigheidslijst WHERE afdeling_id = ? AND peloton = ? AND verwijderd_op IS NULL',[$afdeling->getId(),$peloton]);
     }
 
     /** @return array<int, array{label: string, aantal: int}> */

@@ -84,6 +84,7 @@ final class TikService
         $this->audit->namens($persoon);
         return $this->em->wrapInTransaction(function () use ($lijst, $persoon, $tweedeStart): Tikking {
         $this->em->refresh($lijst, \Doctrine\DBAL\LockMode::PESSIMISTIC_WRITE);
+        if ($lijst->isVerwijderd()) { throw new TikFout('Deze lijst is geannuleerd.'); }
         if ($lijst->isAfgesloten()) { throw new TikFout('Deze lijst is reeds afgesloten.'); }
         if ($lijst->heeftGetikt($persoon)) {
             throw new TikFout($persoon->getVolledigeNaam().' is reeds geregistreerd voor deze interventie.');

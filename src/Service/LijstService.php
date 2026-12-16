@@ -48,6 +48,28 @@ final class LijstService
         });
     }
 
+    /** Een lijst mag geannuleerd worden zolang er niemand op getikt heeft. */
+    public function magAnnuleren(Aanwezigheidslijst $lijst): bool
+    {
+        return !$lijst->isGearchiveerd() && !$lijst->isVerwijderd() && 0 === $lijst->getTikkingen()->count();
+    }
+
+    /** Een verkeerd aangemaakte lijst annuleren (zacht wissen) zolang er niemand op getikt heeft. @throws TikFout */
+    public function annuleer(Aanwezigheidslijst $lijst, Persoon $door): void
+    {
+        $this->audit->namens($door);
+        $this->em->wrapInTransaction(function () use ($lijst, $door): void {
+            // Lock zodat niemand net op dit moment nog kan intikken.
+            $this->em->refresh($lijst, \Doctrine\DBAL\LockMode::PESSIMISTIC_WRITE);
+            if ($lijst->isVerwijderd()) { throw new TikFout('Deze lijst is al geannuleerd.'); }
+            if ($lijst->isGearchiveerd()) { throw new TikFout('Een gearchiveerde lijst kan niet geannuleerd worden.'); }
+            $aantal = (int) $this->em->createQuery('SELECT COUNT(t.id) FROM App\\Entity\\Tikking t WHERE t.lijst = :lijst AND t.verwijderdOp IS NULL')
+                ->setParameter('lijst', $lijst)->getSingleScalarResult();
+            if ($aantal > 0) { throw new TikFout('Lijst '.$lijst->getLabel().' kan niet geannuleerd worden: er heeft al iemand getikt.'); }
+            $lijst->markeerVerwijderd($door->getId());
+        });
+    }
+
     /** Lijst afsluiten en de aanwezigheden mailen naar de mailinglijst(en) van het peloton. */
     public function sluitAf(Aanwezigheidslijst $lijst, ?Persoon $door = null): int
     {
