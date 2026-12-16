@@ -1,0 +1,35 @@
+{#
+    Knop om een verkeerd aangemaakte lijst te annuleren, met bevestiging in een modal.
+    Variabelen: lijst, mag_annuleren, actie (url), knop_tekst, knop_klasse.
+    Staat er al iemand op de lijst, dan blijft de knop uitgeschakeld met een korte uitleg.
+#}
+{% if mag_annuleren %}
+    <button type="button" class="btn btn-outline-danger {{ knop_klasse|default('') }}" data-bs-toggle="modal" data-bs-target="#annuleren{{ lijst.id }}">
+        <i class="bi bi-x-circle" aria-hidden="true"></i> {{ knop_tekst }}
+    </button>
+    <div class="modal fade" id="annuleren{{ lijst.id }}" tabindex="-1" aria-labelledby="annulerenTitel{{ lijst.id }}" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+            <form method="post" action="{{ actie }}">
+                <div class="modal-header">
+                    <h2 class="modal-title fs-5" id="annulerenTitel{{ lijst.id }}">Lijst {{ lijst.label }} annuleren?</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Sluiten"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="mb-0">De lijst verdwijnt uit de overzichten. Gebruik dit enkel voor een lijst die verkeerd aangemaakt is.</p>
+                </div>
+                <div class="modal-footer">
+                    <input type="hidden" name="_token" value="{{ csrf_token('annuleren' ~ lijst.id) }}">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Terug</button>
+                    <button class="btn btn-danger"><i class="bi bi-x-circle" aria-hidden="true"></i> Lijst annuleren</button>
+                </div>
+            </form>
+        </div></div>
+    </div>
+{% elseif not lijst.gearchiveerd and lijst.tikkingen|length > 0 %}
+    <div class="{{ knop_klasse|default('') }}">
+        <button type="button" class="btn btn-outline-danger {{ knop_klasse|default('') }}" disabled aria-describedby="annulerenUitleg{{ lijst.id }}">
+            <i class="bi bi-x-circle" aria-hidden="true"></i> {{ knop_tekst }}
+        </button>
+        <div class="form-text" id="annulerenUitleg{{ lijst.id }}" data-annuleren-uitleg>Annuleren kan enkel als er nog niemand getikt heeft.</div>
+    </div>
+{% endif %}
