@@ -92,6 +92,7 @@ final class LijstAnnulerenTest extends WebTestCase
 
         $crawler = $this->client->request('GET', '/tikken/lijst/'.$id);
         self::assertResponseIsSuccessful();
+        self::assertCount(0, $crawler->filter('[data-annuleren-uitleg]'), 'geen uitleg zolang niemand getikt heeft');
         $this->client->submit($crawler->filter('form[action$="/annuleren"]')->form());
         self::assertResponseRedirects('/tikken');
         $this->client->followRedirect();
@@ -119,6 +120,7 @@ final class LijstAnnulerenTest extends WebTestCase
 
         $crawler = $this->client->request('GET', '/tikken/lijst/'.$id);
         self::assertCount(0, $crawler->filter('form[action$="/annuleren"]'), 'geen knop als er al getikt is');
+        self::assertSelectorTextContains('[data-annuleren-uitleg]', 'Annuleren kan enkel zolang er nog niemand getikt heeft');
 
         // Ook een rechtstreekse aanvraag wordt geweigerd.
         $this->client->request('POST', '/tikken/lijst/'.$id.'/annuleren', ['_token' => 'ongeldig']);
@@ -152,8 +154,10 @@ final class LijstAnnulerenTest extends WebTestCase
         $crawler = $this->client->request('GET', '/lijsten/'.$vol->getId());
         self::assertResponseIsSuccessful();
         self::assertCount(0, $crawler->filter('form[action$="/annuleren"]'));
+        self::assertCount(1, $crawler->filter('[data-annuleren-uitleg]'));
 
         $crawler = $this->client->request('GET', '/lijsten/'.$leeg->getId());
+        self::assertCount(0, $crawler->filter('[data-annuleren-uitleg]'));
         $this->client->submit($crawler->filter('form[action$="/annuleren"]')->form());
         self::assertResponseRedirects('/lijsten');
         $this->client->followRedirect();

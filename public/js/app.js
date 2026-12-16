@@ -51,12 +51,49 @@ document.addEventListener('DOMContentLoaded', () => {
     document.querySelectorAll('select[data-zoekbaar]').forEach((el) => new TomSelect(el, { maxOptions: 500, allowEmptyOption: true }));
   }
 
-  // Bevestiging voor gevaarlijke acties: <form data-bevestig="...">
-  document.querySelectorAll('form[data-bevestig]').forEach((form) => {
-    form.addEventListener('submit', (e) => {
-      if (!confirm(form.dataset.bevestig)) e.preventDefault();
+  // Bevestiging voor gevaarlijke acties: <form data-bevestig="..." [data-bevestig-knop="..."]>
+  // Toont een Bootstrap-modal in plaats van de systeemdialoog van de browser.
+  const bevestigFormulieren = document.querySelectorAll('form[data-bevestig]');
+  if (bevestigFormulieren.length && window.bootstrap?.Modal) {
+    const modalEl = document.createElement('div');
+    modalEl.className = 'modal fade';
+    modalEl.id = 'bevestigModal';
+    modalEl.tabIndex = -1;
+    modalEl.setAttribute('aria-labelledby', 'bevestigTitel');
+    modalEl.setAttribute('aria-hidden', 'true');
+    modalEl.innerHTML = `
+      <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+        <div class="modal-header"><h2 class="modal-title fs-5" id="bevestigTitel">Bevestigen</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Sluiten"></button></div>
+        <div class="modal-body"><p class="mb-0" data-bevestig-tekst></p></div>
+        <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Terug</button><button type="button" class="btn btn-danger" data-bevestig-ok>Bevestigen</button></div>
+      </div></div>`;
+    document.body.appendChild(modalEl);
+    const modal = new bootstrap.Modal(modalEl);
+    const tekst = modalEl.querySelector('[data-bevestig-tekst]');
+    const ok = modalEl.querySelector('[data-bevestig-ok]');
+    let teVersturen = null;
+
+    ok.addEventListener('click', () => {
+      const form = teVersturen;
+      teVersturen = null;
+      ok.disabled = true;
+      modal.hide();
+      // submit() slaat het submit-event over, zodat de modal niet opnieuw opent.
+      if (form) HTMLFormElement.prototype.submit.call(form);
     });
-  });
+    modalEl.addEventListener('shown.bs.modal', () => ok.focus());
+    modalEl.addEventListener('hidden.bs.modal', () => { teVersturen = null; ok.disabled = false; });
+
+    bevestigFormulieren.forEach((form) => {
+      form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        teVersturen = form;
+        tekst.textContent = form.dataset.bevestig;
+        ok.textContent = form.dataset.bevestigKnop || 'Bevestigen';
+        modal.show();
+      });
+    });
+  }
 
   // Foutmelding: enkel de velden tonen die bij het gekozen type horen.
   const type = document.querySelector('[data-fout-type]');
